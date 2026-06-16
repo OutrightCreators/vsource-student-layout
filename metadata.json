@@ -1,0 +1,6 @@
+{
+  "name": "Student Admission & Visa Tracking CRM",
+  "description": "A professional overseas education CRM designed for tracking student admissions, university applications, loans, and visa progress.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

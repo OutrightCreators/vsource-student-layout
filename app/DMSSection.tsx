@@ -138,6 +138,39 @@ export function DMSSection({
     setRotateDeg(prev => (prev + 90) % 360);
   };
 
+  const handleInlineFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !selectedDoc) return;
+    
+    const lastDot = file.name.lastIndexOf('.');
+    const nameWithoutExt = lastDot > -1 ? file.name.substring(0, lastDot) : file.name;
+    const ext = file.name.substring(lastDot + 1).toLowerCase();
+    
+    const format = (ext === 'pdf' ? 'pdf' : (ext === 'png' ? 'png' : 'jpg')) as 'pdf' | 'jpg' | 'jpeg' | 'png';
+    const mb = file.size / (1024 * 1024);
+    const sizeStr = mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(file.size / 1024)} KB`;
+    
+    const url = URL.createObjectURL(file);
+    
+    onReplaceDocument(selectedDoc.id, {
+      name: file.name,
+      fileType: format,
+      fileSize: sizeStr,
+      fileUrl: url,
+      uploadedAt: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-'),
+      content: `FILE COMPLIANCE VERIFIED\nName: ${file.name}\nSize: ${sizeStr}\nFormat: ${format.toUpperCase()}`
+    });
+    
+    setSelectedDoc(prev => prev ? {
+      ...prev,
+      name: file.name,
+      fileType: format,
+      fileSize: sizeStr,
+      fileUrl: url,
+      content: `FILE COMPLIANCE VERIFIED\nName: ${file.name}\nSize: ${sizeStr}\nFormat: ${format.toUpperCase()}`
+    } : null);
+  };
+
   const triggerUpload = (e: React.FormEvent) => {
     e.preventDefault();
     if (!uploadName.trim()) return;
@@ -553,46 +586,44 @@ export function DMSSection({
                         </div>
                       </div>
                     ) : (
-                      /* Simulated Document Paper */
-                      <div className="bg-white text-slate-900 border border-slate-300 rounded-lg p-6 min-h-[330px] font-mono flex flex-col justify-between selection:bg-red-600/10">
-                        
-                        {/* Document template letterhead */}
-                        <div className="border-b-2 border-slate-900 pb-2 text-center relative leading-snug space-y-1">
-                          <div className="text-[12px] font-black tracking-widest text-red-600 uppercase">INTERNATIONAL SERVICE SYSTEM</div>
-                          <div className="text-[9px] font-bold text-slate-500 uppercase tracking-wide">STUDENT IMMIGRATION ADMISSIONS VAULT</div>
-                          <div className="text-[7px] text-slate-400 font-bold">DATE REC: {selectedDoc.uploadedAt} · REF: IMM_CRM_{studentId}</div>
-                          
-                          {/* Red Simulated Official Stamp block */}
-                          {selectedDoc.category === 'Visa Documents' && (
-                            <div className="absolute right-0 top-0 border-2 border-dashed border-rose-500 text-rose-500 font-extrabold text-[7px] p-0.5 rotate-12 rounded uppercase">
-                              VISA APPROVED
-                            </div>
-                          )}
-                          {selectedDoc.category === 'Passport' && (
-                            <div className="absolute right-2 top-0 border-2 border-amber-500 text-amber-500 font-extrabold text-[7px] p-0.5 -rotate-6 rounded uppercase">
-                              ORIGINAL SECURE
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Document Body text details */}
-                        <div className="my-4 space-y-2 text-[8px] text-slate-700 leading-relaxed font-bold break-words whitespace-pre-wrap flex-1">
-                          {selectedDoc.content || `SIMULATED DIGITAL COPY\nFile Name: ${selectedDoc.name}\nVerification Code: VALID-09-887\nVerified on Overseas CRM system`}
-                        </div>
-
-                        {/* Footer signatures and seal lines */}
-                        <div className="border-t border-slate-300 pt-2 flex items-center justify-between text-[7px] text-slate-400 font-bold mt-auto shrink-0">
+                      /* Minimalist Clean Option & Preview */
+                      <div className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-850 rounded-2xl p-5 min-h-[330px] flex flex-col justify-between shadow-sm select-none">
+                        <div className="text-center space-y-2 py-3">
+                          <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-950/40 flex items-center justify-center mx-auto text-red-656 text-red-600">
+                            <Upload className="h-4.5 w-4.5 animate-pulse" />
+                          </div>
                           <div>
-                            <div>AUDITED BY: ADMISSION DESK</div>
-                            <div>MEMBER ID: ADM-2026-X</div>
-                          </div>
-                          <div className="text-right">
-                            <div className="inline-block border border-slate-400/50 p-1 font-black text-[6px] tracking-widest bg-slate-50 text-slate-600">
-                              ★ APPROVED SLA ★
-                            </div>
+                            <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 leading-tight">
+                              {selectedDoc.category} Draft File Pending
+                            </h4>
+                            <p className="text-[9px] text-slate-400 leading-normal mt-0.5">
+                              No official document attached. Please upload a PDF or Image.
+                            </p>
                           </div>
                         </div>
 
+                        {/* Upload Option Directly inside view canvas */}
+                        <div className="border border-dashed border-slate-300 dark:border-slate-800 rounded-xl p-4 bg-slate-50 dark:bg-slate-950/40 relative flex flex-col items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-950 transition-all cursor-pointer">
+                          <input 
+                            type="file" 
+                            accept=".pdf,.jpg,.jpeg,.png" 
+                            onChange={handleInlineFileChange} 
+                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                          />
+                          <Upload className="h-4 w-4 text-slate-400 mb-1" />
+                          <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300">Upload / Attach Device File here</span>
+                          <span className="text-[8px] text-slate-400 uppercase font-mono mt-0.5">PDF, JPG, PNG format</span>
+                        </div>
+
+                        {/* Plain Clean Text Draft Preview (absolutely no layouts or official simulated letterhead) */}
+                        {selectedDoc.content && (
+                          <div className="mt-3 p-2.5 border border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-slate-950/10 rounded-lg max-h-[120px] overflow-y-auto">
+                            <span className="text-[8px] uppercase font-bold text-slate-400 dark:text-slate-500 block mb-1 font-mono">Draft text description</span>
+                            <pre className="text-[9px] font-mono text-slate-600 dark:text-slate-400 leading-relaxed whitespace-pre-wrap break-all">
+                              {selectedDoc.content}
+                            </pre>
+                          </div>
+                        )}
                       </div>
                     )}
 
@@ -707,28 +738,27 @@ export function DMSSection({
                 )}
               </div>
             ) : (
+              /* Minimal Plain Screen Fullscreen */
               <div 
-                className="bg-white text-slate-900 rounded-xl p-10 font-mono shadow-2xl relative transition-transform"
+                className="bg-white text-slate-900 rounded-xl p-10 shadow-2xl relative transition-transform flex flex-col justify-between"
                 style={{ 
                   transform: `rotate(${rotateDeg}deg) scale(${zoomScale * 1.3})`,
                   width: '100%',
                   maxWidth: '480px',
-                  minHeight: '440px'
+                  minHeight: '380px'
                 }}
               >
-                <div className="border-b-4 border-slate-900 pb-3 text-center mb-6 leading-tight">
-                  <div className="text-lg font-black text-red-600">INTERNATIONAL SYSTEM SERVICES</div>
-                  <div className="text-xs text-slate-500 font-bold uppercase tracking-wider">OFFICIAL ADMISSIONS COMPLIANCE PLATFORM</div>
-                  <div className="text-[9px] text-slate-400 font-mono">HASH: SHA-256V-IMM_{selectedDoc.id}</div>
+                <div>
+                  <h4 className="text-xs font-black uppercase text-slate-500 tracking-wider mb-2 border-b pb-1">
+                    {selectedDoc.category} · General Info
+                  </h4>
+                  <pre className="text-xs font-mono text-slate-800 break-words whitespace-pre-wrap leading-relaxed py-2">
+                    {selectedDoc.content || 'No text content available'}
+                  </pre>
                 </div>
 
-                <div className="text-xs font-bold leading-relaxed text-slate-800 break-words whitespace-pre-wrap py-4 pb-12">
-                  {selectedDoc.content || 'DOCUMENT METRIC PREVIEW'}
-                </div>
-
-                <div className="border-t border-slate-300 pt-4 flex items-center justify-between text-[9px] text-slate-500 font-mono absolute bottom-6 left-10 right-10">
-                  <div>AUDITED OVERSEAS COMPLIANCE</div>
-                  <div>APPROVED STATUS: OK</div>
+                <div className="border-t border-slate-200 mt-4 pt-3 text-[10px] text-slate-400 text-center font-mono">
+                  FILE ID: {selectedDoc.id}
                 </div>
               </div>
             )}

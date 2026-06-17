@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Eye, Edit, Trash2, Shield, ShieldOff, FileText, ChevronRight } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Eye, Edit, Trash2, Shield, ShieldOff, FileText, ChevronRight, Grid, List, Mail, Phone, Calendar } from 'lucide-react';
 import { Student } from '../lib/mockData';
 import { DocumentItem } from './DMSSection';
 
@@ -29,6 +29,69 @@ export function StudentTable({
   onStatusChange
 }: StudentTableProps) {
   const [visiblePasswords, setVisiblePasswords] = useState<Record<string, boolean>>({});
+  const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
+
+  useEffect(() => {
+    // Detect mobile size on mount and set grid/card view by default if screen is small
+    const handleResize = () => {
+      if (window.innerWidth < 768) {
+        setViewMode('grid');
+      }
+    };
+    
+    // Set initial view state depending on viewport width asynchronously to avoid synchronous effect updates
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      const timer = setTimeout(() => {
+        setViewMode('grid');
+      }, 0);
+      window.addEventListener('resize', handleResize);
+      return () => {
+        clearTimeout(timer);
+        window.removeEventListener('resize', handleResize);
+      };
+    }
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  // Helper to calculate completions percentage
+  const getProgressPercentage = (student: LocalStudent): number => {
+    const stage = student.currentStage;
+    switch (stage) {
+      case 'Lead Created':
+        return 12.5;
+      case 'Application Submitted':
+        return 25;
+      case 'Offer Received':
+        return 37.5;
+      case 'Deposit Paid':
+        return 50;
+      case 'Interview Completed':
+        return 62.5;
+      case 'CAS Received':
+        return 75;
+      case 'Visa Applied':
+        return 87.5;
+      case 'Visa Approved':
+        return 100;
+      default: {
+        const vStat = student.visaDetails?.visaStatus as string;
+        if (vStat === 'Approved' || vStat === 'Visa Approved') return 100;
+        if (vStat === 'Applied' || vStat === 'Visa Applied') return 87.5;
+        const cas = student.visaDetails?.casStatus as string;
+        if (cas === 'Received' || cas === 'CAS Received') return 75;
+        const interview = student.visaDetails?.interviewStatus as string;
+        if (interview === 'Completed') return 62.5;
+        const dep = student.visaDetails?.depositStatus as string;
+        if (dep === 'Paid' || dep === 'Deposit Paid') return 50;
+        const app = student.applications?.[0]?.status;
+        if (app && ['Offer Received', 'Priority Offer Received', 'Conditional Offer', 'Unconditional Offer'].includes(app)) return 37.5;
+        if (app && ['Applied', 'Pending', 'Under Review'].includes(app)) return 25;
+        return 12.5;
+      }
+    }
+  };
 
   const togglePassword = (studentId: string) => {
     setVisiblePasswords(prev => ({
@@ -82,296 +145,560 @@ export function StudentTable({
 
   return (
     <div className="space-y-4" id="student-module-master-table">
-      {/* Scrollable Container Wrapper with sticky name panels */}
-      <div className="overflow-auto max-h-[70vh] rounded-3xl border border-slate-200/85 dark:border-slate-850 bg-white dark:bg-slate-900 shadow-sm relative">
-        <table className="w-full text-left text-xs border-collapse relative">
-          {/* Header row with precise columns defined by User */}
-          <thead className="text-[10px] uppercase font-black tracking-wider border-b whitespace-nowrap select-none sticky top-0 z-30">
-            <tr>
-              <th className={`px-3 py-3 text-center sticky top-0 left-0 z-[40] border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)] w-14 ${thBgClass}`}>SNO</th>
-              <th className={`px-4 py-3 sticky top-0 left-14 z-[40] border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)] ${thBgClass}`}>Student Unique ID</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>Counsellor Name</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>Date of Admission</th>
-              <th className={`px-5 py-3 sticky top-0 left-44 z-[40] border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)] min-w-[160px] ${thBgClass}`}>Student Name</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>Type of Application</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>Passport Number</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>Mobile Number</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>Email ID</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>Password</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>Country</th>
-              <th className={`px-4 py-3 text-center ${thBgClass}`}>Intake</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>12th English / MOI</th>
-              
-              {/* PRIMARY APP META SECTION */}
-              <th className={`px-4 py-3 min-w-[150px] ${thBgClass}`}>Application Status</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>Portal</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>Application Date</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>University Name</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>Course Name</th>
-              <th className={`px-4 py-3 min-w-[150px] ${thBgClass}`}>Application Status</th>
-              
-              <th className={`px-4 py-3 ${thBgClass}`}>Deposit Status</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>IHS & Visa Paid Status</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>Interview Status</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>CAS Status</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>Visa Status</th>
-              
-              {/* FINANCES & LOANS METRICS */}
-              <th className={`px-4 py-3 ${thBgClass}`}>Fintech Assignee</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>NBFC</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>Loan Status</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>PF Status</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>Sanctioned</th>
-              <th className={`px-4 py-3 ${thBgClass}`}>Disbursed</th>
-              <th className={`px-4 py-3 min-w-[185px] ${thBgClass}`}>Remarks</th>
-              <th className={`px-5 py-3 text-right sticky top-0 right-0 z-[40] border-l ${thBgClass}`}>Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 whitespace-nowrap">
-            {students.length === 0 ? (
-              <tr>
-                <td colSpan={32} className="text-center py-12 text-xs text-slate-400 font-bold bg-white dark:bg-slate-900">
-                  No registered active students found. Check filter exclusions.
-                </td>
-              </tr>
-            ) : (
-              students.map((student, idx) => {
-                const firstApp = student.applications[0] || {
-                  portal: 'Direct',
-                  applicationDate: '15-Jun-2026',
-                  university: 'N/A',
-                  course: 'N/A',
-                  status: 'Draft'
-                };
+      {/* View Switcher Controls */}
+      <div className="flex items-center justify-between gap-4 pb-2 select-none">
+        <div className="flex items-center gap-1.5">
+          <span className="text-[10px] uppercase font-black tracking-widest text-slate-400">Layout Perspective</span>
+        </div>
+        
+        <div className="p-1 bg-slate-100 dark:bg-slate-950/60 rounded-2xl border border-slate-200/60 dark:border-slate-800/80 flex items-center gap-1">
+          <button
+            onClick={() => setViewMode('table')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black inline-flex items-center gap-1.5 transition-all ${
+              viewMode === 'table'
+                ? 'bg-white dark:bg-slate-900 text-red-650 shadow-sm'
+                : 'text-slate-400 dark:text-slate-550 hover:text-slate-600 dark:hover:text-slate-300'
+            }`}
+          >
+            <List className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Table Grid</span>
+          </button>
 
-                const latestRemark = student.remarks[student.remarks.length - 1]?.note || 'No active remarks';
-
-                return (
-                  <tr 
-                    key={student.id}
-                    className="bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-850/40 transition-colors"
-                  >
-                    {/* SNO (Sticky left) */}
-                    <td className="px-3 py-3.5 font-bold font-mono text-center text-slate-400 sticky left-0 z-10 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-[2px_0_5px_rgba(0,0,0,0.03)]">
-                      {idx + 1}
-                    </td>
-
-                    {/* Student unique ID (Sticky left 14) */}
-                    <td className="px-4 py-3.5 font-mono text-[11px] font-black tracking-wider text-slate-500 bg-white dark:bg-slate-900 sticky left-14 z-10 border-r border-slate-200 dark:border-slate-800 shadow-[2px_0_5px_rgba(0,0,0,0.03)]">
-                      STU{100 + Number(student.id)}
-                    </td>
-
-                    {/* Counsellor Name */}
-                    <td className="px-4 py-3.5 font-semibold text-slate-600 dark:text-slate-300">
-                      {student.counsellor}
-                    </td>
-
-                    {/* Date of Admission */}
-                    <td className="px-4 py-3.5 text-slate-400 font-semibold font-mono text-[11px]">
-                      {student.admissionDate}
-                    </td>
-
-                    {/* Student Name (Sticky left 44) */}
-                    <td className="px-5 py-3.5 font-extrabold text-red-600 hover:underline cursor-pointer sticky left-44 z-10 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-[2px_0_5px_rgba(0,0,0,0.03)] truncate max-w-[170px]" onClick={() => onSelectStudent(student.id)}>
-                      {student.name}
-                    </td>
-
-                    {/* Type of Application */}
-                    <td className="px-4 py-3.5 text-slate-500 font-semibold">
-                      {student.applicationType || 'Undergrad'}
-                    </td>
-
-                    {/* Passport Number */}
-                    <td className="px-4 py-3.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                      {student.passportNumber}
-                    </td>
-
-                    {/* Mobile Number */}
-                    <td className="px-4 py-3.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                      {student.mobileNumber}
-                    </td>
-
-                    {/* Email ID */}
-                    <td className="px-4 py-3.5 text-slate-600 dark:text-slate-420">
-                      {student.email}
-                    </td>
-
-                    {/* Password */}
-                    <td className="px-4 py-3.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                      <div className="flex items-center gap-1.5">
-                        <span>{visiblePasswords[student.id] ? (student.password || 'Pass@2026') : '••••••••'}</span>
-                        <button 
-                          onClick={() => togglePassword(student.id)}
-                          className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400"
-                        >
-                          {visiblePasswords[student.id] ? <ShieldOff className="h-3 w-3" /> : <Shield className="h-3 w-3" />}
-                        </button>
-                      </div>
-                    </td>
-
-                    {/* Country */}
-                    <td className="px-4 py-3.5 text-slate-600 dark:text-slate-350">
-                      {student.country}
-                    </td>
-
-                    {/* Intake */}
-                    <td className="px-4 py-3.5 text-center font-bold">
-                      <span className="bg-slate-105 dark:bg-slate-800 px-2 py-0.5 rounded text-[10px]">
-                        {student.intake}
-                      </span>
-                    </td>
-
-                    {/* 12th English / MOI */}
-                    <td className="px-4 py-3.5 text-slate-500 font-medium">
-                      {student.twelfthEnglishMoi || 'MOI Waiver Letter'}
-                    </td>
-
-                    {/* 14. Application Status overall */}
-                    <td className="px-4 py-3.5 text-center">
-                      <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(firstApp.status)}`}>
-                        {firstApp.status}
-                      </span>
-                    </td>
-
-                    {/* Portal */}
-                    <td className="px-4 py-3.5 font-mono font-bold text-[10px] text-red-600 bg-red-600/5 px-2 py-0.5 rounded">
-                      {firstApp.portal}
-                    </td>
-
-                    {/* Application Date */}
-                    <td className="px-4 py-3.5 font-mono text-[10px] text-slate-400">
-                      {firstApp.applicationDate}
-                    </td>
-
-                    {/* University Name */}
-                    <td className="px-4 py-3.5 text-slate-800 dark:text-slate-205 font-bold truncate max-w-[180px]" title={firstApp.university}>
-                      {firstApp.university}
-                    </td>
-
-                    {/* Course Name */}
-                    <td className="px-4 py-3.5 text-slate-550 dark:text-slate-400 truncate max-w-[150px]" title={firstApp.course}>
-                      {firstApp.course}
-                    </td>
-
-                    {/* 19. Application Status */}
-                    <td className="px-4 py-3.5 text-center">
-                      <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(firstApp.status)}`}>
-                        {firstApp.status}
-                      </span>
-                    </td>
-
-                    {/* Deposit Status */}
-                    <td className="px-4 py-3.5 text-center">
-                      <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.visaDetails.depositStatus)}`}>
-                        {student.visaDetails.depositStatus}
-                      </span>
-                    </td>
-
-                    {/* IHS & Visa Paid Status */}
-                    <td className="px-4 py-3.5 text-center">
-                      <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.visaDetails.ihsPayment)}`}>
-                        {student.visaDetails.ihsPayment}
-                      </span>
-                    </td>
-
-                    {/* Interview Status */}
-                    <td className="px-4 py-3.5 text-center">
-                      <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.visaDetails.interviewStatus)}`}>
-                        {student.visaDetails.interviewStatus}
-                      </span>
-                    </td>
-
-                    {/* CAS Status */}
-                    <td className="px-4 py-3.5 text-center">
-                      <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.visaDetails.casStatus)}`}>
-                        {student.visaDetails.casStatus}
-                      </span>
-                    </td>
-
-                    {/* Visa Status */}
-                    <td className="px-4 py-3.5 text-center">
-                      <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.visaDetails.visaStatus)}`}>
-                        {student.visaDetails.visaStatus}
-                      </span>
-                    </td>
-
-                    {/* Fintech Assignee */}
-                    <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400 font-medium font-mono text-[11px]">
-                      {student.loan.assignee}
-                    </td>
-
-                    {/* NBFC */}
-                    <td className="px-4 py-3.5 text-slate-600 dark:text-slate-300 font-bold">
-                      {student.loan.nbfc}
-                    </td>
-
-                    {/* Loan Status */}
-                    <td className="px-4 py-3.5 text-center">
-                      <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.loan.status)}`}>
-                        {student.loan.status}
-                      </span>
-                    </td>
-
-                    {/* PF Status */}
-                    <td className="px-4 py-3.5 text-center">
-                      <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.loan.pfStatus || 'Pending')}`}>
-                        {student.loan.pfStatus || 'Pending'}
-                      </span>
-                    </td>
-
-                    {/* Sanctioned */}
-                    <td className="px-4 py-3.5 font-black text-slate-800 dark:text-slate-300 font-mono">
-                      {student.loan.sanctionedAmount}
-                    </td>
-
-                    {/* Disbursed */}
-                    <td className="px-4 py-3.5 font-bold text-emerald-600 font-mono">
-                      {student.loan.disbursedAmount}
-                    </td>
-
-                    {/* Remarks timeline note */}
-                    <td className="px-4 py-3.5 text-[11px] text-slate-500 max-w-[200px] truncate" title={latestRemark}>
-                      {latestRemark}
-                    </td>
-
-                    {/* Actions sticky right */}
-                    <td className="px-5 py-3.5 text-right sticky right-0 z-10 bg-white dark:bg-slate-900 border-l border-slate-205 dark:border-slate-800 shadow-[-2px_0_5px_rgba(0,0,0,0.035)]">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          onClick={() => onSelectStudent(student.id)}
-                          className="bg-red-600/10 text-red-656 hover:bg-red-600 hover:text-white px-2.5 py-1.5 rounded-lg text-[10px] font-black tracking-wide inline-flex items-center gap-0.5 transition-colors"
-                          title="View complete student folders"
-                        >
-                          <Eye className="h-3 w-3" />
-                          <span>View Detail</span>
-                        </button>
-
-                        <button
-                          onClick={() => onEditStudent(student)}
-                          className="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 px-2.5 py-1.5 rounded-lg text-[10px] font-black inline-flex items-center gap-0.5 transition-colors"
-                          title="Edit Student Basic Information"
-                        >
-                          <Edit className="h-3 w-3" />
-                          <span>Edit</span>
-                        </button>
-
-                        <button
-                          onClick={() => onDeleteStudent(student.id)}
-                          className="bg-rose-500/10 hover:bg-rose-650 hover:bg-rose-600 hover:text-white text-rose-500 px-2 py-1.5 rounded-lg text-[10px] font-black transition-colors"
-                          title="Delete Case File"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </td>
-
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+          <button
+            onClick={() => setViewMode('grid')}
+            className={`px-3 py-1.5 rounded-xl text-xs font-black inline-flex items-center gap-1.5 transition-all ${
+              viewMode === 'grid'
+                ? 'bg-white dark:bg-slate-900 text-red-655 text-red-600 shadow-sm'
+                : 'text-slate-400 dark:text-slate-550 hover:text-slate-600 dark:hover:text-slate-300'
+            }`}
+          >
+            <Grid className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Card Grid</span>
+          </button>
+        </div>
       </div>
+
+      {viewMode === 'table' ? (
+        /* Table Grid View (Desktop Perfect) */
+        <div className="overflow-auto max-h-[70vh] rounded-3xl border border-slate-200/85 dark:border-slate-850 bg-white dark:bg-slate-900 shadow-sm relative">
+          <table className="w-full text-left text-xs border-collapse relative">
+            {/* Header row with precise columns defined by User */}
+            <thead className="text-[10px] uppercase font-black tracking-wider border-b whitespace-nowrap select-none sticky top-0 z-30">
+              <tr>
+                <th className={`px-3 py-3 text-center sticky top-0 left-0 z-[40] border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)] w-14 ${thBgClass}`}>SNO</th>
+                <th className={`px-4 py-3 sticky top-0 left-14 z-[40] border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)] ${thBgClass}`}>Student Unique ID</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>Counsellor Name</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>Date of Admission</th>
+                <th className={`px-5 py-3 sticky top-0 left-44 z-[40] border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)] min-w-[160px] ${thBgClass}`}>Student Name</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>Type of Application</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>Passport Number</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>Mobile Number</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>Email ID</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>Password</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>Country</th>
+                <th className={`px-4 py-3 text-center ${thBgClass}`}>Intake</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>12th English / MOI</th>
+                
+                {/* PRIMARY APP META SECTION */}
+                <th className={`px-4 py-3 min-w-[150px] ${thBgClass}`}>Application Status</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>Portal</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>Application Date</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>University Name</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>Course Name</th>
+                <th className={`px-4 py-3 min-w-[150px] ${thBgClass}`}>Application Status</th>
+                
+                <th className={`px-4 py-3 ${thBgClass}`}>Deposit Status</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>IHS & Visa Paid Status</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>Interview Status</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>CAS Status</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>Visa Status</th>
+                
+                {/* FINANCES & LOANS METRICS */}
+                <th className={`px-4 py-3 ${thBgClass}`}>Fintech Assignee</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>NBFC</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>Loan Status</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>PF Status</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>Sanctioned</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>Disbursed</th>
+                <th className={`px-4 py-3 min-w-[185px] ${thBgClass}`}>Remarks</th>
+                <th className={`px-5 py-3 text-right sticky top-0 right-0 z-[40] border-l ${thBgClass}`}>Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 whitespace-nowrap">
+              {students.length === 0 ? (
+                <tr>
+                  <td colSpan={32} className="text-center py-12 text-xs text-slate-400 font-bold bg-white dark:bg-slate-900">
+                    No registered active students found. Check filter exclusions.
+                  </td>
+                </tr>
+              ) : (
+                students.map((student, idx) => {
+                  const firstApp = student.applications[0] || {
+                    portal: 'Direct',
+                    applicationDate: '15-Jun-2026',
+                    university: 'N/A',
+                    course: 'N/A',
+                    status: 'Draft'
+                  };
+
+                  const latestRemark = student.remarks[student.remarks.length - 1]?.note || 'No active remarks';
+
+                  return (
+                    <tr 
+                      key={student.id}
+                      className="bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-850/40 transition-colors"
+                    >
+                      {/* SNO (Sticky left) */}
+                      <td className="px-3 py-3.5 font-bold font-mono text-center text-slate-400 sticky left-0 z-10 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-[2px_0_5px_rgba(0,0,0,0.03)]">
+                        {idx + 1}
+                      </td>
+
+                      {/* Student unique ID (Sticky left 14) */}
+                      <td className="px-4 py-3.5 font-mono text-[11px] font-black tracking-wider text-slate-500 bg-white dark:bg-slate-900 sticky left-14 z-10 border-r border-slate-200 dark:border-slate-800 shadow-[2px_0_5px_rgba(0,0,0,0.03)]">
+                        STU{100 + Number(student.id)}
+                      </td>
+
+                      {/* Counsellor Name */}
+                      <td className="px-4 py-3.5 font-semibold text-slate-600 dark:text-slate-300">
+                        {student.counsellor}
+                      </td>
+
+                      {/* Date of Admission */}
+                      <td className="px-4 py-3.5 text-slate-400 font-semibold font-mono text-[11px]">
+                        {student.admissionDate}
+                      </td>
+
+                      {/* Student Name (Sticky left 44) */}
+                      <td className="px-5 py-3.5 font-extrabold text-red-650 hover:underline cursor-pointer sticky left-44 z-10 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-[2px_0_5px_rgba(0,0,0,0.03)] truncate max-w-[170px]" onClick={() => onSelectStudent(student.id)}>
+                        {student.name}
+                      </td>
+
+                      {/* Type of Application */}
+                      <td className="px-4 py-3.5 text-slate-550 dark:text-slate-400 font-semibold">
+                        {student.applicationType || 'Undergrad'}
+                      </td>
+
+                      {/* Passport Number */}
+                      <td className="px-4 py-3.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                        {student.passportNumber}
+                      </td>
+
+                      {/* Mobile Number */}
+                      <td className="px-4 py-3.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                        {student.mobileNumber}
+                      </td>
+
+                      {/* Email ID */}
+                      <td className="px-4 py-3.5 text-slate-605 dark:text-slate-400">
+                        {student.email}
+                      </td>
+
+                      {/* Password */}
+                      <td className="px-4 py-3.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                        <div className="flex items-center gap-1.5">
+                          <span>{visiblePasswords[student.id] ? (student.password || 'Pass@2026') : '••••••••'}</span>
+                          <button 
+                            onClick={() => togglePassword(student.id)}
+                            className="p-1 hover:bg-slate-105 dark:hover:bg-slate-800 rounded text-slate-400"
+                          >
+                            {visiblePasswords[student.id] ? <ShieldOff className="h-3 w-3" /> : <Shield className="h-3 w-3" />}
+                          </button>
+                        </div>
+                      </td>
+
+                      {/* Country */}
+                      <td className="px-4 py-3.5 text-slate-600 dark:text-slate-350">
+                        {student.country}
+                      </td>
+
+                      {/* Intake */}
+                      <td className="px-4 py-3.5 text-center font-bold">
+                        <span className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded text-[10px]">
+                          {student.intake}
+                        </span>
+                      </td>
+
+                      {/* 12th English / MOI */}
+                      <td className="px-4 py-3.5 text-slate-500 font-medium">
+                        {student.twelfthEnglishMoi || 'MOI Waiver Letter'}
+                      </td>
+
+                      {/* 14. Application Status overall */}
+                      <td className="px-4 py-3.5 text-center">
+                        <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(firstApp.status)}`}>
+                          {firstApp.status}
+                        </span>
+                      </td>
+
+                      {/* Portal */}
+                      <td className="px-4 py-3.5 font-mono font-bold text-[10px] text-red-600 bg-red-650/5 px-2 py-0.5 rounded">
+                        {firstApp.portal}
+                      </td>
+
+                      {/* Application Date */}
+                      <td className="px-4 py-3.5 font-mono text-[10px] text-slate-400">
+                        {firstApp.applicationDate}
+                      </td>
+
+                      {/* University Name */}
+                      <td className="px-4 py-3.5 text-slate-800 dark:text-slate-205 font-bold truncate max-w-[180px]" title={firstApp.university}>
+                        {firstApp.university}
+                      </td>
+
+                      {/* Course Name */}
+                      <td className="px-4 py-3.5 text-slate-550 dark:text-slate-400 truncate max-w-[150px]" title={firstApp.course}>
+                        {firstApp.course}
+                      </td>
+
+                      {/* 19. Application Status */}
+                      <td className="px-4 py-3.5 text-center">
+                        <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(firstApp.status)}`}>
+                          {firstApp.status}
+                        </span>
+                      </td>
+
+                      {/* Deposit Status */}
+                      <td className="px-4 py-3.5 text-center">
+                        <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.visaDetails.depositStatus)}`}>
+                          {student.visaDetails.depositStatus}
+                        </span>
+                      </td>
+
+                      {/* IHS & Visa Paid Status */}
+                      <td className="px-4 py-3.5 text-center">
+                        <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.visaDetails.ihsPayment)}`}>
+                          {student.visaDetails.ihsPayment}
+                        </span>
+                      </td>
+
+                      {/* Interview Status */}
+                      <td className="px-4 py-3.5 text-center">
+                        <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.visaDetails.interviewStatus)}`}>
+                          {student.visaDetails.interviewStatus}
+                        </span>
+                      </td>
+
+                      {/* CAS Status */}
+                      <td className="px-4 py-3.5 text-center">
+                        <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.visaDetails.casStatus)}`}>
+                          {student.visaDetails.casStatus}
+                        </span>
+                      </td>
+
+                      {/* Visa Status */}
+                      <td className="px-4 py-3.5 text-center">
+                        <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.visaDetails.visaStatus)}`}>
+                          {student.visaDetails.visaStatus}
+                        </span>
+                      </td>
+
+                      {/* Fintech Assignee */}
+                      <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400 font-medium font-mono text-[11px]">
+                        {student.loan.assignee}
+                      </td>
+
+                      {/* NBFC */}
+                      <td className="px-4 py-3.5 text-slate-605 dark:text-slate-300 font-bold">
+                        {student.loan.nbfc}
+                      </td>
+
+                      {/* Loan Status */}
+                      <td className="px-4 py-3.5 text-center">
+                        <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.loan.status)}`}>
+                          {student.loan.status}
+                        </span>
+                      </td>
+
+                      {/* PF Status */}
+                      <td className="px-4 py-3.5 text-center">
+                        <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.loan.pfStatus || 'Pending')}`}>
+                          {student.loan.pfStatus || 'Pending'}
+                        </span>
+                      </td>
+
+                      {/* Sanctioned */}
+                      <td className="px-4 py-3.5 font-black text-slate-805 dark:text-slate-300 font-mono">
+                        {student.loan.sanctionedAmount}
+                      </td>
+
+                      {/* Disbursed */}
+                      <td className="px-4 py-3.5 font-bold text-emerald-600 font-mono">
+                        {student.loan.disbursedAmount}
+                      </td>
+
+                      {/* Remarks timeline note */}
+                      <td className="px-4 py-3.5 text-[11px] text-slate-500 max-w-[200px] truncate" title={latestRemark}>
+                        {latestRemark}
+                      </td>
+
+                      {/* Actions sticky right */}
+                      <td className="px-5 py-3.5 text-right sticky right-0 z-10 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-[-2px_0_5px_rgba(0,0,0,0.035)]">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            onClick={() => onSelectStudent(student.id)}
+                            className="bg-red-600/10 text-red-650 hover:bg-red-600 hover:text-white px-2.5 py-1.5 rounded-lg text-[10px] font-black tracking-wide inline-flex items-center gap-0.5 transition-colors cursor-pointer"
+                            title="View complete student folders"
+                          >
+                            <Eye className="h-3 w-3" />
+                            <span>View Detail</span>
+                          </button>
+
+                          <button
+                            onClick={() => onEditStudent(student)}
+                            className="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 px-2.5 py-1.5 rounded-lg text-[10px] font-black inline-flex items-center gap-0.5 transition-colors cursor-pointer"
+                            title="Edit Student Basic Information"
+                          >
+                            <Edit className="h-3 w-3" />
+                            <span>Edit</span>
+                          </button>
+
+                          <button
+                            onClick={() => onDeleteStudent(student.id)}
+                            className="bg-rose-500/10 hover:bg-rose-600 hover:text-white text-rose-500 px-2 py-1.5 rounded-lg text-[10px] font-black transition-colors cursor-pointer"
+                            title="Delete Case File"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        /* Mobile Card Grid View (Responsive with completion calculation indicator loop) */
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="student-grid-card-view">
+          {students.length === 0 ? (
+            <div className="col-span-full text-center py-16 bg-white dark:bg-slate-900 border rounded-3xl p-6">
+              <p className="text-xs text-slate-400 font-bold">No registered active students found in criteria.</p>
+            </div>
+          ) : (
+            students.map((student, idx) => {
+              const firstApp = student.applications[0] || {
+                portal: 'Direct',
+                applicationDate: '15-Jun-2026',
+                university: 'N/A',
+                course: 'N/A',
+                status: 'Draft'
+              };
+              const latestRemark = student.remarks[student.remarks.length - 1]?.note || 'No active remarks';
+              const percent = getProgressPercentage(student);
+
+              return (
+                <div 
+                  key={student.id} 
+                  className={`rounded-3xl border p-5 relative flex flex-col justify-between transition-all duration-300 hover:shadow-md ${
+                    isDarkMode ? 'bg-slate-900/60 border-slate-800/80' : 'bg-white border-slate-200/80'
+                  }`}
+                >
+                  <div>
+                    {/* Card Top Pill Bar */}
+                    <div className="flex items-center justify-between gap-2 mb-3.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] bg-red-650/10 text-red-600 px-2.5 py-0.5 rounded-lg font-black font-mono">
+                          #{idx + 1}
+                        </span>
+                        <span className="text-[10px] text-slate-400 font-mono font-black tracking-wider">
+                          STU{100 + Number(student.id)}
+                        </span>
+                      </div>
+                      
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded-md font-bold text-slate-705 dark:text-slate-300">
+                          {student.intake}
+                        </span>
+                        <span className="text-[10px] bg-red-650/5 text-red-600 font-black px-2 py-0.5 rounded-md">
+                          {student.country}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Student Identity Block */}
+                    <div className="mb-4">
+                      <h4 
+                        onClick={() => onSelectStudent(student.id)}
+                        className="text-base font-black text-red-600 hover:underline cursor-pointer transition-colors leading-tight"
+                      >
+                        {student.name}
+                      </h4>
+                      
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5 text-[11px] text-slate-404 text-slate-400 font-semibold">
+                        <span className="text-slate-700 dark:text-slate-300">Counsellor: {student.counsellor}</span>
+                        <span className="text-slate-200 dark:text-slate-800">•</span>
+                        <span>Adm: {student.admissionDate}</span>
+                        <span className="text-slate-200 dark:text-slate-800">•</span>
+                        <span className="text-slate-500 font-black text-[10px] uppercase">{student.applicationType || 'Undergrad'}</span>
+                      </div>
+
+                      {/* Extended contact details container */}
+                      <div className="mt-2.5 space-y-1 border-t border-dashed border-slate-100 dark:border-slate-800/80 pt-2.5">
+                        <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                          <Mail className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                          <span className="truncate">{student.email}</span>
+                        </div>
+                        <div className="flex items-center justify-between gap-1.5 text-xs text-slate-605 dark:text-slate-300">
+                          <div className="flex items-center gap-1.5">
+                            <Phone className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                            <span className="font-mono">{student.mobileNumber}</span>
+                          </div>
+                          
+                          <div className="flex items-center gap-1 text-[11px] font-mono text-slate-500">
+                            <span>Pas:</span>
+                            <span className="font-semibold">{visiblePasswords[student.id] ? (student.password || 'Pass@2026') : '••••••••'}</span>
+                            <button 
+                              onClick={() => togglePassword(student.id)}
+                              className="p-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400"
+                            >
+                              {visiblePasswords[student.id] ? <ShieldOff className="h-2.5 w-2.5" /> : <Shield className="h-2.5 w-2.5" />}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* PROGRESS BAR WITH THE PERCENTAGE COMPLETED (CRITICAL USER MANDATE) */}
+                    <div className="mb-4 bg-slate-50 dark:bg-slate-950/40 p-3 rounded-2xl border border-slate-100 dark:border-slate-800/50">
+                      <div className="flex items-center justify-between gap-2 mb-1.5 font-bold select-none">
+                        <span className="text-[10px] text-slate-400 uppercase tracking-widest font-black">
+                          Dossier Completion Progress
+                        </span>
+                        <span className="text-xs text-red-650 text-red-600 font-black font-mono">
+                          {percent}%
+                        </span>
+                      </div>
+                      
+                      {/* Linear progress line container template */}
+                      <div className="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden relative">
+                        <div 
+                          className="h-full bg-gradient-to-r from-red-500 via-orange-500 to-emerald-500 rounded-full transition-all duration-500"
+                          style={{ width: `${percent}%` }}
+                        />
+                      </div>
+                      
+                      <div className="flex items-center justify-between text-[10px] mt-2 select-none">
+                        <span className="text-slate-400 font-bold uppercase tracking-wider text-[9px]">Workflow Phase</span>
+                        <span className="font-black text-slate-700 dark:text-slate-200 uppercase tracking-wider text-[9px] bg-red-600/5 px-1.5 py-0.5 rounded text-red-656">
+                          {student.currentStage}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Primary Enrollment details Card - Hidden as of now to reduce card length */}
+                    {/*
+                    <div className="mb-4 bg-slate-50 dark:bg-slate-950/20 p-3 rounded-2xl border border-slate-100 dark:border-slate-800/40 space-y-1.5">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-[9px] uppercase font-black text-amber-600 tracking-wider">
+                          Primary Course Enrollment
+                        </span>
+                        <span className={`px-1.5 py-0.5 text-[9px] font-bold rounded border ${getCellColorClass(firstApp.status)}`}>
+                          {firstApp.status}
+                        </span>
+                      </div>
+                      <div className="text-xs font-black text-slate-800 dark:text-slate-200 truncate" title={firstApp.university}>
+                        {firstApp.university}
+                      </div>
+                      <div className="text-[11px] text-slate-500 truncate mt-0.5 italic">
+                        {firstApp.course}
+                      </div>
+                      <div className="flex items-center justify-between text-[9px] text-slate-400 font-mono pt-1.5 border-t border-slate-100 dark:border-slate-800/20">
+                        <span>Portal: <span className="font-semibold text-slate-600 dark:text-slate-300">{firstApp.portal}</span></span>
+                        <span>Filing Date: {firstApp.applicationDate}</span>
+                      </div>
+                    </div>
+                    */}
+
+                    {/* Core Process Timelines indicators / Workflow Status Flags - Hidden as of now to reduce card length */}
+                    {/*
+                    <div className="mb-4 text-[10px] space-y-1.5">
+                      <p className="text-[9px] uppercase font-black text-slate-400 tracking-widest border-b pb-0.5 border-slate-105 dark:border-slate-800">
+                        Workflow Status Flags
+                      </p>
+                      
+                      <div className="grid grid-cols-2 gap-y-1.5 gap-x-3 text-[10px]">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-slate-400 font-medium">Deposit:</span>
+                          <span className={`px-1.5 py-0.5 font-bold rounded text-[9px] ${getCellColorClass(student.visaDetails.depositStatus)}`}>
+                            {student.visaDetails.depositStatus}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-slate-400 font-medium">CAS:</span>
+                          <span className={`px-1.5 py-0.5 font-bold rounded text-[9px] ${getCellColorClass(student.visaDetails.casStatus)}`}>
+                            {student.visaDetails.casStatus}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-slate-400 font-medium">IHS & Fee:</span>
+                          <span className={`px-1.5 py-0.5 font-bold rounded text-[9px] ${getCellColorClass(student.visaDetails.ihsPayment)}`}>
+                            {student.visaDetails.ihsPayment}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-slate-400 font-medium">Visa status:</span>
+                          <span className={`px-1.5 py-0.5 font-bold rounded text-[9px] ${getCellColorClass(student.visaDetails.visaStatus)}`}>
+                            {student.visaDetails.visaStatus}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between col-span-2 pt-1 border-t border-dashed border-slate-100 dark:border-slate-850">
+                          <span className="text-slate-400 font-medium">Fintech Loan ({student.loan.nbfc}):</span>
+                          <span className={`px-1.5 py-0.5 font-bold rounded text-[9px] ${getCellColorClass(student.loan.status)}`}>
+                            {student.loan.status}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between col-span-2">
+                          <span className="text-slate-400 font-medium">Sanctioned / Disbursed:</span>
+                          <span className="font-mono text-slate-700 dark:text-slate-300 font-bold">
+                            {student.loan.sanctionedAmount} / <span className="font-black text-emerald-600">{student.loan.disbursedAmount}</span>
+                          </span>
+                        </div>
+
+                      </div>
+                    </div>
+                    */}
+                  </div>
+
+                  {/* Card Bottom / Footer Actions and bubble remarks */}
+                  <div className="mt-2.5 pt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-3 shrink-0">
+                    <div className="text-[11px] px-2.5 py-2 bg-slate-100/50 dark:bg-slate-950/40 rounded-xl text-slate-500 italic truncate max-h-[36px] items-center" title={latestRemark}>
+                      &ldquo;{latestRemark}&rdquo;
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => onSelectStudent(student.id)}
+                        className="flex-1 bg-red-650/10 text-red-655 text-red-600 hover:bg-red-600 hover:text-white py-1.8 py-2 rounded-xl text-xs font-black tracking-wide inline-flex items-center justify-center gap-1 transition-all cursor-pointer"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>Dossier file</span>
+                      </button>
+
+                      <button
+                        onClick={() => onEditStudent(student)}
+                        className="bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-350 p-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                        title="Edit Info"
+                      >
+                        <Edit className="h-3.5 w-3.5" />
+                      </button>
+
+                      <button
+                        onClick={() => onDeleteStudent(student.id)}
+                        className="bg-rose-550/10 hover:bg-rose-600 hover:text-white text-rose-500 p-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
+                        title="Delete Portfolio"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
     </div>
   );
 }

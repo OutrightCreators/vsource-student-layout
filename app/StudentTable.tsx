@@ -8,6 +8,10 @@ import { DocumentItem } from './DMSSection';
 export interface LocalStudent extends Student {
   password?: string;
   twelfthEnglishMoi?: string;
+  pursuingGraduate?: 'Pursuing' | 'Graduate';
+  depositDeadlineDate?: string;
+  casDeadlineDate?: string;
+  univStartDate?: string;
   documents: DocumentItem[];
 }
 
@@ -113,32 +117,68 @@ export function StudentTable({
       return 'bg-emerald-100 text-emerald-800 border-emerald-250 dark:bg-emerald-950/80 dark:text-emerald-300 dark:border-emerald-800';
     }
 
-    // RED (Application Rejected, Student Dropped, Visa Rejected, File Closed, Rejected, Dropped, Cancelled, Hold)
+    // RED (Application Rejected, Student Dropped, Visa Rejected, File Closed, Rejected, Dropped, Cancelled, Hold, Paused, Deferred)
     if ([
       'application rejected', 'student dropped', 'visa rejected', 'file closed',
-      'rejected', 'dropped', 'cancelled', 'hold'
+      'rejected', 'dropped', 'cancelled', 'hold', 'paused', 'deferred', 'student requested hold'
     ].includes(s)) {
-      return 'bg-rose-100 text-rose-800 border-rose-250 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-800';
+      return 'bg-rose-150 text-rose-950 border-rose-250 dark:bg-rose-955/35 dark:text-rose-300 dark:border-rose-900';
     }
 
-    // ORANGE (Student requested hold, Intake change requested, Waiting for documents, Deferred)
-    if ([
-      'student requested hold', 'intake change requested', 'waiting for documents',
-      'deferred', 'paused'
-    ].includes(s)) {
-      return 'bg-orange-100 text-orange-850 border-orange-250 dark:bg-orange-950/80 dark:text-orange-300 dark:border-orange-800';
-    }
-
-    // YELLOW (University Decision Pending, CAS Under Review, Visa Decision Pending, Applied, Under Review, Decision Pending)
+    // YELLOW (University Decision Pending, CAS Under Review, Visa Decision Pending, Applied, Under Review, Decision Pending, Intake Change, Waiting for Documents)
     if ([
       'university decision pending', 'cas under review', 'visa decision pending',
-      'applied', 'under review', 'decision pending', 'pending'
-    ].includes(s) || (s.includes('pending') && !s.includes('not'))) {
-      return 'bg-amber-100 text-amber-805 border-amber-250 dark:bg-amber-950/80 dark:text-amber-300 dark:border-amber-800';
+      'applied', 'under review', 'decision pending', 'pending', 'waiting for documents', 'intake change requested'
+    ].includes(s) || (s.includes('pending') && !s.includes('not')) || s.includes('review')) {
+      return 'bg-yellow-50 text-yellow-950 border-yellow-200 dark:bg-yellow-950/20 dark:text-yellow-300 dark:border-yellow-800';
     }
 
     // WHITE (Application Not Submitted, CAS Not Applied, Deposit Not Paid, Draft, Draft Pending, Not Required, Not Applied)
     return 'bg-white text-slate-700 border-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800';
+  };
+
+  const getCardBgColorClass = (student: LocalStudent) => {
+    const stage = (student.currentStage || '').toLowerCase().trim();
+    const firstAppStat = (student.applications?.[0]?.status || '').toLowerCase().trim();
+    const depositStat = (student.visaDetails?.depositStatus || '').toLowerCase().trim();
+    const casStat = (student.visaDetails?.casStatus || '').toLowerCase().trim();
+    const visaStat = (student.visaDetails?.visaStatus || '').toLowerCase().trim();
+    const loanStat = (student.loan?.status || '').toLowerCase().trim();
+
+    const isRed = (s: string) => [
+      'student dropped', 'dropped', 'application rejected', 'rejected', 'visa rejected', 'file closed', 'cancelled', 'hold', 'drop'
+    ].includes(s) || s === 'hold';
+
+    if (isRed(stage) || isRed(firstAppStat) || isRed(depositStat) || isRed(casStat) || isRed(visaStat) || isRed(loanStat)) {
+      return isDarkMode 
+        ? 'bg-rose-950/20 border-rose-800/60 text-slate-100 shadow-rose-950/5' 
+        : 'bg-rose-50 border-rose-100 text-rose-950 shadow-rose-200/20';
+    }
+
+    const isGreen = (s: string) => [
+      'deposit paid', 'cas received', 'visa approved', 'loan sanctioned', 'disbursed',
+      'approved', 'paid', 'completed', 'received', 'waived', 'sanctioned'
+    ].includes(s);
+
+    if (stage === 'visa approved' || visaStat === 'approved' || visaStat === 'visa approved' || isGreen(visaStat) || isGreen(stage)) {
+      return isDarkMode 
+        ? 'bg-emerald-950/20 border-emerald-800/60 text-slate-100 shadow-emerald-950/5' 
+        : 'bg-emerald-50 border-emerald-100 text-emerald-950 shadow-emerald-200/20';
+    }
+
+    const isYellow = (s: string) => [
+      'applied', 'submitted', 'under review', 'pending', 'decision pending', 'university decision pending', 'cas under review', 'visa decision pending'
+    ].includes(s) || s.includes('review') || s.includes('pending') || s === 'visa applied';
+
+    if (isYellow(stage) || isYellow(firstAppStat) || isYellow(depositStat) || isYellow(casStat) || isYellow(visaStat) || isYellow(loanStat)) {
+      return isDarkMode 
+        ? 'bg-yellow-950/20 border-yellow-905/30 text-slate-100 shadow-yellow-950/5' 
+        : 'bg-yellow-50 border-yellow-200 text-yellow-950 shadow-yellow-200/10';
+    }
+
+    return isDarkMode 
+      ? 'bg-slate-900/60 border-slate-800/80 text-slate-100 shadow-slate-950/5' 
+      : 'bg-white border-slate-200 text-slate-800 shadow-slate-200/10';
   };
 
   const thBgClass = isDarkMode ? 'bg-slate-950 border-slate-800 text-slate-400' : 'bg-slate-100 border-slate-200 text-slate-500';
@@ -186,41 +226,38 @@ export function StudentTable({
             <thead className="text-[10px] uppercase font-black tracking-wider border-b whitespace-nowrap select-none sticky top-0 z-30">
               <tr>
                 <th className={`px-3 py-3 text-center sticky top-0 left-0 z-[40] border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)] w-14 ${thBgClass}`}>SNO</th>
-                <th className={`px-4 py-3 sticky top-0 left-14 z-[40] border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)] ${thBgClass}`}>Student Unique ID</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>Counsellor Name</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>Date of Admission</th>
-                <th className={`px-5 py-3 sticky top-0 left-44 z-[40] border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)] min-w-[160px] ${thBgClass}`}>Student Name</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>Type of Application</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>Passport Number</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>Mobile Number</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>Email ID</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>Password</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>Country</th>
-                <th className={`px-4 py-3 text-center ${thBgClass}`}>Intake</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>12th English / MOI</th>
-                
-                {/* PRIMARY APP META SECTION */}
-                <th className={`px-4 py-3 min-w-[150px] ${thBgClass}`}>Application Status</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>Portal</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>Application Date</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>University Name</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>Course Name</th>
-                <th className={`px-4 py-3 min-w-[150px] ${thBgClass}`}>Application Status</th>
-                
-                <th className={`px-4 py-3 ${thBgClass}`}>Deposit Status</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>IHS & Visa Paid Status</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>Interview Status</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>CAS Status</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>Visa Status</th>
-                
-                {/* FINANCES & LOANS METRICS */}
-                <th className={`px-4 py-3 ${thBgClass}`}>Fintech Assignee</th>
+                <th className={`px-4 py-3 sticky top-0 left-14 z-[40] border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)] ${thBgClass}`}>COUNSELLOR NAME</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>DATE OF APPLICATION</th>
+                <th className={`px-5 py-3 sticky top-0 left-44 z-[40] border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)] min-w-[160px] ${thBgClass}`}>STUDENT NAME</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>TYPE OF APPLICATION</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>PASSPORT NO</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>MOBILE NUMBER</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>EMAIL ID</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>PASSWORD</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>COUNTRY</th>
+                <th className={`px-4 py-3 text-center ${thBgClass}`}>INTAKE</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>12TH ENGLISH & MOI</th>
+                <th className={`px-4 py-3 min-w-[150px] ${thBgClass}`}>APP STATUS</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>PORTAL</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>APPLICATION DATE</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>UNIVERSITY NAME</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>COURSE NAME</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>PURSUING / GRADUATE</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>OFFER STATUS</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>DEPOSIT DEADLINE DATE</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>DEPOSIT STATUS</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>IHS&VISA PAID VS</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>INTERVIEW STATUS</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>CAS DEADLINE DATE</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>CAS</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>VISA STATUS</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>UNIV START DATE</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>FINTECH ASSIGNEE</th>
                 <th className={`px-4 py-3 ${thBgClass}`}>NBFC</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>Loan Status</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>PF Status</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>Sanctioned</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>Disbursed</th>
-                <th className={`px-4 py-3 min-w-[185px] ${thBgClass}`}>Remarks</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>LOAN STATUS</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>PF STATUS</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>DISBURSED</th>
+                <th className={`px-4 py-3 min-w-[185px] ${thBgClass}`}>REMARKS</th>
                 <th className={`px-5 py-3 text-right sticky top-0 right-0 z-[40] border-l ${thBgClass}`}>Actions</th>
               </tr>
             </thead>
@@ -491,7 +528,7 @@ export function StudentTable({
                 <div 
                   key={student.id} 
                   className={`rounded-3xl border p-5 relative flex flex-col justify-between transition-all duration-300 hover:shadow-md ${
-                    isDarkMode ? 'bg-slate-900/60 border-slate-800/80' : 'bg-white border-slate-200/80'
+                    getCardBgColorClass(student)
                   }`}
                 >
                   <div>

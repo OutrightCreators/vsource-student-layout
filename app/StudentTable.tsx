@@ -137,48 +137,62 @@ export function StudentTable({
     return 'bg-white text-slate-700 border-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800';
   };
 
-  const getCardBgColorClass = (student: LocalStudent) => {
+  const getStudentColorThemeKey = (student: LocalStudent): 'red' | 'green' | 'yellow' | 'white' => {
     const stage = (student.currentStage || '').toLowerCase().trim();
-    const firstAppStat = (student.applications?.[0]?.status || '').toLowerCase().trim();
-    const depositStat = (student.visaDetails?.depositStatus || '').toLowerCase().trim();
-    const casStat = (student.visaDetails?.casStatus || '').toLowerCase().trim();
     const visaStat = (student.visaDetails?.visaStatus || '').toLowerCase().trim();
     const loanStat = (student.loan?.status || '').toLowerCase().trim();
-
+    const firstAppStat = (student.applications?.[0]?.status || '').toLowerCase().trim();
+    
     const isRed = (s: string) => [
-      'student dropped', 'dropped', 'application rejected', 'rejected', 'visa rejected', 'file closed', 'cancelled', 'hold', 'drop'
+      'dropped', 'student dropped', 'rejected', 'visa rejected', 'file closed', 'cancelled', 'hold', 'drop'
     ].includes(s) || s === 'hold';
-
-    if (isRed(stage) || isRed(firstAppStat) || isRed(depositStat) || isRed(casStat) || isRed(visaStat) || isRed(loanStat)) {
-      return isDarkMode 
-        ? 'bg-rose-950/20 border-rose-800/60 text-slate-100 shadow-rose-950/5' 
-        : 'bg-rose-50 border-rose-100 text-rose-950 shadow-rose-200/20';
+    
+    const hasRejectedApp = student.applications?.some(app => (app.status || '').toLowerCase() === 'rejected');
+    
+    if (isRed(stage) || isRed(visaStat) || isRed(loanStat) || isRed(firstAppStat) || hasRejectedApp) {
+      return 'red';
     }
-
+    
     const isGreen = (s: string) => [
-      'deposit paid', 'cas received', 'visa approved', 'loan sanctioned', 'disbursed',
-      'approved', 'paid', 'completed', 'received', 'waived', 'sanctioned'
+      'enrolled', 'visa approved', 'visa approved / enrolled', 'approved', 'disbursed', 'completed', 'paid', 'sanctioned'
     ].includes(s);
-
-    if (stage === 'visa approved' || visaStat === 'approved' || visaStat === 'visa approved' || isGreen(visaStat) || isGreen(stage)) {
-      return isDarkMode 
-        ? 'bg-emerald-950/20 border-emerald-800/60 text-slate-100 shadow-emerald-950/5' 
-        : 'bg-emerald-50 border-emerald-100 text-emerald-950 shadow-emerald-200/20';
+    
+    if (stage === 'enrolled' || stage === 'visa approved' || isGreen(visaStat) || isGreen(stage)) {
+      return 'green';
     }
-
-    const isYellow = (s: string) => [
-      'applied', 'submitted', 'under review', 'pending', 'decision pending', 'university decision pending', 'cas under review', 'visa decision pending'
-    ].includes(s) || s.includes('review') || s.includes('pending') || s === 'visa applied';
-
-    if (isYellow(stage) || isYellow(firstAppStat) || isYellow(depositStat) || isYellow(casStat) || isYellow(visaStat) || isYellow(loanStat)) {
-      return isDarkMode 
-        ? 'bg-yellow-950/20 border-yellow-905/30 text-slate-100 shadow-yellow-950/5' 
-        : 'bg-yellow-50 border-yellow-200 text-yellow-950 shadow-yellow-200/10';
+    
+    // For inquiry/documents check if files/documents are present -> makes it active "yellow" state
+    if (stage === 'lead created' || stage === 'inquiry' || stage === 'documents') {
+      if (student.documents && student.documents.length > 0) {
+        return 'yellow';
+      }
+      return 'white';
     }
+    
+    return 'yellow';
+  };
 
-    return isDarkMode 
-      ? 'bg-slate-900/60 border-slate-800/80 text-slate-100 shadow-slate-950/5' 
-      : 'bg-white border-slate-200 text-slate-800 shadow-slate-200/10';
+  const getCardBgColorClass = (student: LocalStudent) => {
+    const colorTheme = getStudentColorThemeKey(student);
+    switch (colorTheme) {
+      case 'red':
+        return isDarkMode
+          ? 'bg-rose-950/25 border-rose-800 text-slate-100 hover:bg-rose-950/35 shadow-rose-950/5'
+          : 'bg-rose-50 border-rose-200 text-rose-950 hover:bg-rose-100/40 shadow-rose-200/10';
+      case 'green':
+        return isDarkMode
+          ? 'bg-emerald-950/25 border-emerald-800 text-slate-100 hover:bg-emerald-950/35 shadow-emerald-950/5'
+          : 'bg-emerald-50 border-emerald-200 text-emerald-950 hover:bg-emerald-100/40 shadow-emerald-200/10';
+      case 'yellow':
+        return isDarkMode
+          ? 'bg-yellow-950/45 border-yellow-600/85 text-yellow-101 hover:bg-yellow-900/50 shadow-yellow-950/10'
+          : 'bg-amber-100 border-amber-300 text-amber-950 hover:bg-amber-200/90 shadow-amber-200/15';
+      case 'white':
+      default:
+        return isDarkMode
+          ? 'bg-slate-900 border-slate-800 text-slate-100 hover:bg-slate-850 shadow-slate-950/5'
+          : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50 shadow-slate-100/30';
+    }
   };
 
   const thBgClass = isDarkMode ? 'bg-slate-950 border-slate-800 text-slate-400' : 'bg-slate-100 border-slate-200 text-slate-500';
@@ -221,14 +235,15 @@ export function StudentTable({
       {viewMode === 'table' ? (
         /* Table Grid View (Desktop Perfect) */
         <div className="overflow-auto max-h-[70vh] rounded-3xl border border-slate-200/85 dark:border-slate-850 bg-white dark:bg-slate-900 shadow-sm relative">
-          <table className="w-full text-left text-xs border-collapse relative">
+          <table className="w-full text-left text-xs border-collapse relative animate-fade-in">
             {/* Header row with precise columns defined by User */}
             <thead className="text-[10px] uppercase font-black tracking-wider border-b whitespace-nowrap select-none sticky top-0 z-30">
               <tr>
-                <th className={`px-3 py-3 text-center sticky top-0 left-0 z-[40] border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)] w-14 ${thBgClass}`}>SNO</th>
-                <th className={`px-4 py-3 sticky top-0 left-14 z-[40] border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)] ${thBgClass}`}>COUNSELLOR NAME</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>DATE OF APPLICATION</th>
-                <th className={`px-5 py-3 sticky top-0 left-44 z-[40] border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)] min-w-[160px] ${thBgClass}`}>STUDENT NAME</th>
+                <th className={`px-3 py-3 text-center sticky top-0 left-0 z-[40] border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)] w-12 ${thBgClass}`}>SNO</th>
+                <th className={`px-3 py-3 sticky top-0 left-12 z-[40] border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)] w-20 ${thBgClass}`}>STUD ID</th>
+                <th className={`px-4 py-3 sticky top-0 left-32 z-[40] border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)] w-40 min-w-[160px] ${thBgClass}`}>STUDENT NAME</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>COUNSELLOR NAME</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>DATE OF ADMISSION</th>
                 <th className={`px-4 py-3 ${thBgClass}`}>TYPE OF APPLICATION</th>
                 <th className={`px-4 py-3 ${thBgClass}`}>PASSPORT NO</th>
                 <th className={`px-4 py-3 ${thBgClass}`}>MOBILE NUMBER</th>
@@ -246,16 +261,17 @@ export function StudentTable({
                 <th className={`px-4 py-3 ${thBgClass}`}>OFFER STATUS</th>
                 <th className={`px-4 py-3 ${thBgClass}`}>DEPOSIT DEADLINE DATE</th>
                 <th className={`px-4 py-3 ${thBgClass}`}>DEPOSIT STATUS</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>IHS&VISA PAID VS</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>IHS&VISA PAID STATUS</th>
                 <th className={`px-4 py-3 ${thBgClass}`}>INTERVIEW STATUS</th>
                 <th className={`px-4 py-3 ${thBgClass}`}>CAS DEADLINE DATE</th>
-                <th className={`px-4 py-3 ${thBgClass}`}>CAS</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>CAS STATUS</th>
                 <th className={`px-4 py-3 ${thBgClass}`}>VISA STATUS</th>
                 <th className={`px-4 py-3 ${thBgClass}`}>UNIV START DATE</th>
                 <th className={`px-4 py-3 ${thBgClass}`}>FINTECH ASSIGNEE</th>
                 <th className={`px-4 py-3 ${thBgClass}`}>NBFC</th>
                 <th className={`px-4 py-3 ${thBgClass}`}>LOAN STATUS</th>
                 <th className={`px-4 py-3 ${thBgClass}`}>PF STATUS</th>
+                <th className={`px-4 py-3 ${thBgClass}`}>SANCTIONED</th>
                 <th className={`px-4 py-3 ${thBgClass}`}>DISBURSED</th>
                 <th className={`px-4 py-3 min-w-[185px] ${thBgClass}`}>REMARKS</th>
                 <th className={`px-5 py-3 text-right sticky top-0 right-0 z-[40] border-l ${thBgClass}`}>Actions</th>
@@ -264,7 +280,7 @@ export function StudentTable({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50 whitespace-nowrap">
               {students.length === 0 ? (
                 <tr>
-                  <td colSpan={32} className="text-center py-12 text-xs text-slate-400 font-bold bg-white dark:bg-slate-900">
+                  <td colSpan={36} className="text-center py-12 text-xs text-slate-400 font-bold bg-white dark:bg-slate-900">
                     No registered active students found. Check filter exclusions.
                   </td>
                 </tr>
@@ -285,77 +301,77 @@ export function StudentTable({
                       key={student.id}
                       className="bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-850/40 transition-colors"
                     >
-                      {/* SNO (Sticky left) */}
-                      <td className="px-3 py-3.5 font-bold font-mono text-center text-slate-400 sticky left-0 z-10 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-[2px_0_5px_rgba(0,0,0,0.03)]">
+                      {/* 1. SNO (Sticky left-0) */}
+                      <td className="px-3 py-3.5 font-bold font-mono text-center text-slate-400 sticky left-0 z-10 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-[2px_0_5px_rgba(0,0,0,0.03)] w-12">
                         {idx + 1}
                       </td>
 
-                      {/* Student unique ID (Sticky left 14) */}
-                      <td className="px-4 py-3.5 font-mono text-[11px] font-black tracking-wider text-slate-500 bg-white dark:bg-slate-900 sticky left-14 z-10 border-r border-slate-200 dark:border-slate-800 shadow-[2px_0_5px_rgba(0,0,0,0.03)]">
+                      {/* 2. Student unique ID (Sticky left-12) */}
+                      <td className="px-3 py-3.5 font-mono text-[11px] font-black tracking-wider text-slate-500 bg-white dark:bg-slate-900 sticky left-12 z-10 border-r border-slate-200 dark:border-slate-800 shadow-[2px_0_5px_rgba(0,0,0,0.03)] w-20">
                         STU{100 + Number(student.id)}
                       </td>
 
-                      {/* Counsellor Name */}
+                      {/* 3. Student Name (Sticky left-32) */}
+                      <td className="px-4 py-3.5 font-extrabold text-[#000000] dark:text-white hover:underline cursor-pointer sticky left-32 z-10 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-[2px_0_5px_rgba(0,0,0,0.03)] truncate w-40 min-w-[160px]" onClick={() => onSelectStudent(student.id)}>
+                        {student.name}
+                      </td>
+
+                      {/* 4. Counsellor Name */}
                       <td className="px-4 py-3.5 font-semibold text-slate-600 dark:text-slate-300">
                         {student.counsellor}
                       </td>
 
-                      {/* Date of Admission */}
-                      <td className="px-4 py-3.5 text-slate-400 font-semibold font-mono text-[11px]">
+                      {/* 5. Date of Admission */}
+                      <td className="px-4 py-3.5 text-slate-500 font-semibold font-mono text-[11px]">
                         {student.admissionDate}
                       </td>
 
-                      {/* Student Name (Sticky left 44) */}
-                      <td className="px-5 py-3.5 font-extrabold text-red-650 hover:underline cursor-pointer sticky left-44 z-10 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-[2px_0_5px_rgba(0,0,0,0.03)] truncate max-w-[170px]" onClick={() => onSelectStudent(student.id)}>
-                        {student.name}
-                      </td>
-
-                      {/* Type of Application */}
+                      {/* 6. Type of Application */}
                       <td className="px-4 py-3.5 text-slate-550 dark:text-slate-400 font-semibold">
                         {student.applicationType || 'Undergrad'}
                       </td>
 
-                      {/* Passport Number */}
+                      {/* 7. Passport Number */}
                       <td className="px-4 py-3.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
                         {student.passportNumber}
                       </td>
 
-                      {/* Mobile Number */}
-                      <td className="px-4 py-3.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                      {/* 8. Mobile Number */}
+                      <td className="px-4 py-3.5 font-mono text-[11px] text-slate-605 dark:text-slate-400">
                         {student.mobileNumber}
                       </td>
 
-                      {/* Email ID */}
-                      <td className="px-4 py-3.5 text-slate-605 dark:text-slate-400">
+                      {/* 9. Email ID */}
+                      <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400">
                         {student.email}
                       </td>
 
-                      {/* Password */}
+                      {/* 10. Password */}
                       <td className="px-4 py-3.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
                         <div className="flex items-center gap-1.5">
                           <span>{visiblePasswords[student.id] ? (student.password || 'Pass@2026') : '••••••••'}</span>
                           <button 
-                            onClick={() => togglePassword(student.id)}
-                            className="p-1 hover:bg-slate-105 dark:hover:bg-slate-800 rounded text-slate-400"
+                            onClick={(e) => { e.stopPropagation(); togglePassword(student.id); }}
+                            className="p-1 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-slate-400"
                           >
                             {visiblePasswords[student.id] ? <ShieldOff className="h-3 w-3" /> : <Shield className="h-3 w-3" />}
                           </button>
                         </div>
                       </td>
 
-                      {/* Country */}
+                      {/* 11. Country */}
                       <td className="px-4 py-3.5 text-slate-600 dark:text-slate-350">
                         {student.country}
                       </td>
 
-                      {/* Intake */}
+                      {/* 12. Intake */}
                       <td className="px-4 py-3.5 text-center font-bold">
                         <span className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded text-[10px]">
                           {student.intake}
                         </span>
                       </td>
 
-                      {/* 12th English / MOI */}
+                      {/* 13. 12th English / MOI */}
                       <td className="px-4 py-3.5 text-slate-500 font-medium">
                         {student.twelfthEnglishMoi || 'MOI Waiver Letter'}
                       </td>
@@ -367,110 +383,130 @@ export function StudentTable({
                         </span>
                       </td>
 
-                      {/* Portal */}
-                      <td className="px-4 py-3.5 font-mono font-bold text-[10px] text-red-600 bg-red-650/5 px-2 py-0.5 rounded">
+                      {/* 15. Portal */}
+                      <td className="px-4 py-3.5 font-mono font-bold text-[10px] text-red-650 bg-red-600/5 px-2 py-0.5 rounded">
                         {firstApp.portal}
                       </td>
 
-                      {/* Application Date */}
+                      {/* 16. Application Date */}
                       <td className="px-4 py-3.5 font-mono text-[10px] text-slate-400">
                         {firstApp.applicationDate}
                       </td>
 
-                      {/* University Name */}
+                      {/* 17. University Name */}
                       <td className="px-4 py-3.5 text-slate-800 dark:text-slate-205 font-bold truncate max-w-[180px]" title={firstApp.university}>
                         {firstApp.university}
                       </td>
 
-                      {/* Course Name */}
+                      {/* 18. Course Name */}
                       <td className="px-4 py-3.5 text-slate-550 dark:text-slate-400 truncate max-w-[150px]" title={firstApp.course}>
                         {firstApp.course}
                       </td>
 
-                      {/* 19. Application Status */}
+                      {/* 19. Pursuing / Graduate */}
+                      <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400 font-bold font-mono">
+                        {student.pursuingGraduate || 'Graduate'}
+                      </td>
+
+                      {/* 20. Offer Status */}
                       <td className="px-4 py-3.5 text-center">
                         <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(firstApp.status)}`}>
                           {firstApp.status}
                         </span>
                       </td>
 
-                      {/* Deposit Status */}
+                      {/* 21. Deposit Deadline Date */}
+                      <td className="px-4 py-3.5 font-semibold text-slate-500 font-mono text-[11px]">
+                        {student.depositDeadlineDate || '30-Jun-2026'}
+                      </td>
+
+                      {/* 22. Deposit Status */}
                       <td className="px-4 py-3.5 text-center">
                         <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.visaDetails.depositStatus)}`}>
                           {student.visaDetails.depositStatus}
                         </span>
                       </td>
 
-                      {/* IHS & Visa Paid Status */}
+                      {/* 23. IHS & Visa Paid Status */}
                       <td className="px-4 py-3.5 text-center">
                         <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.visaDetails.ihsPayment)}`}>
                           {student.visaDetails.ihsPayment}
                         </span>
                       </td>
 
-                      {/* Interview Status */}
+                      {/* 24. Interview Status */}
                       <td className="px-4 py-3.5 text-center">
                         <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.visaDetails.interviewStatus)}`}>
                           {student.visaDetails.interviewStatus}
                         </span>
                       </td>
 
-                      {/* CAS Status */}
+                      {/* 25. CAS Deadline Date */}
+                      <td className="px-4 py-3.5 font-semibold text-slate-500 font-mono text-[11px]">
+                        {student.casDeadlineDate || '10-Aug-2026'}
+                      </td>
+
+                      {/* 26. CAS Status */}
                       <td className="px-4 py-3.5 text-center">
                         <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.visaDetails.casStatus)}`}>
                           {student.visaDetails.casStatus}
                         </span>
                       </td>
 
-                      {/* Visa Status */}
+                      {/* 27. Visa Status */}
                       <td className="px-4 py-3.5 text-center">
                         <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.visaDetails.visaStatus)}`}>
                           {student.visaDetails.visaStatus}
                         </span>
                       </td>
 
-                      {/* Fintech Assignee */}
+                      {/* 28. Univ Start Date */}
+                      <td className="px-4 py-3.5 font-semibold text-slate-500 font-mono text-[11px]">
+                        {student.univStartDate || '15-Sep-2026'}
+                      </td>
+
+                      {/* 29. Fintech Assignee */}
                       <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400 font-medium font-mono text-[11px]">
                         {student.loan.assignee}
                       </td>
 
-                      {/* NBFC */}
+                      {/* 30. NBFC */}
                       <td className="px-4 py-3.5 text-slate-605 dark:text-slate-300 font-bold">
                         {student.loan.nbfc}
                       </td>
 
-                      {/* Loan Status */}
+                      {/* 31. Loan Status */}
                       <td className="px-4 py-3.5 text-center">
                         <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.loan.status)}`}>
                           {student.loan.status}
                         </span>
                       </td>
 
-                      {/* PF Status */}
+                      {/* 32. PF Status */}
                       <td className="px-4 py-3.5 text-center">
                         <span className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border ${getCellColorClass(student.loan.pfStatus || 'Pending')}`}>
                           {student.loan.pfStatus || 'Pending'}
                         </span>
                       </td>
 
-                      {/* Sanctioned */}
+                      {/* 33. Sanctioned */}
                       <td className="px-4 py-3.5 font-black text-slate-805 dark:text-slate-300 font-mono">
                         {student.loan.sanctionedAmount}
                       </td>
 
-                      {/* Disbursed */}
+                      {/* 34. Disbursed */}
                       <td className="px-4 py-3.5 font-bold text-emerald-600 font-mono">
                         {student.loan.disbursedAmount}
                       </td>
 
-                      {/* Remarks timeline note */}
+                      {/* 35. Remarks timeline note */}
                       <td className="px-4 py-3.5 text-[11px] text-slate-500 max-w-[200px] truncate" title={latestRemark}>
                         {latestRemark}
                       </td>
 
-                      {/* Actions sticky right */}
+                      {/* 36. Actions sticky right */}
                       <td className="px-5 py-3.5 text-right sticky right-0 z-10 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-[-2px_0_5px_rgba(0,0,0,0.035)]">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div className="flex items-center justify-end gap-1.5 flex-nowrap">
                           <button
                             onClick={() => onSelectStudent(student.id)}
                             className="bg-red-600/10 text-red-650 hover:bg-red-600 hover:text-white px-2.5 py-1.5 rounded-lg text-[10px] font-black tracking-wide inline-flex items-center gap-0.5 transition-colors cursor-pointer"
@@ -557,7 +593,7 @@ export function StudentTable({
                     <div className="mb-4">
                       <h4 
                         onClick={() => onSelectStudent(student.id)}
-                        className="text-base font-black text-red-600 hover:underline cursor-pointer transition-colors leading-tight"
+                        className="text-base font-black text-black dark:text-white hover:text-red-600 dark:hover:text-red-400 hover:underline cursor-pointer transition-colors leading-tight"
                       >
                         {student.name}
                       </h4>

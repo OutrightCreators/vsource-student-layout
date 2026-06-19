@@ -34,6 +34,10 @@ export function AddEditModal({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [twelfthEnglishMoi, setTwelfthEnglishMoi] = useState('MOI Waiver Letter');
+  const [pursuingGraduate, setPursuingGraduate] = useState<'Pursuing' | 'Graduate'>('Graduate');
+  const [depositDeadlineDate, setDepositDeadlineDate] = useState('30-Jun-2026');
+  const [casDeadlineDate, setCasDeadlineDate] = useState('10-Aug-2026');
+  const [univStartDate, setUnivStartDate] = useState('15-Sep-2026');
   
   // Financiers
   const [assignee, setAssignee] = useState('Sunil');
@@ -64,6 +68,10 @@ export function AddEditModal({
       setEmail(studentToEdit.email || '');
       setPassword(studentToEdit.password || `Pass${studentToEdit.name.split(' ')[0]}@2026`);
       setTwelfthEnglishMoi(studentToEdit.twelfthEnglishMoi || 'MOI Waiver Letter');
+      setPursuingGraduate(studentToEdit.pursuingGraduate || 'Graduate');
+      setDepositDeadlineDate(studentToEdit.depositDeadlineDate || '30-Jun-2026');
+      setCasDeadlineDate(studentToEdit.casDeadlineDate || '10-Aug-2026');
+      setUnivStartDate(studentToEdit.univStartDate || '15-Sep-2026');
       
       setAssignee(studentToEdit.loan?.assignee || 'Sunil');
       setNbfc(studentToEdit.loan?.nbfc || 'Credila');
@@ -91,6 +99,10 @@ export function AddEditModal({
       setEmail('');
       setPassword(`Pass${Math.random().toString(36).slice(-4).toUpperCase()}@2026`);
       setTwelfthEnglishMoi('MOI Waiver Letter');
+      setPursuingGraduate('Graduate');
+      setDepositDeadlineDate('30-Jun-2026');
+      setCasDeadlineDate('10-Aug-2026');
+      setUnivStartDate('15-Sep-2026');
       setAssignee('Sunil');
       setNbfc('Credila');
       setSanctionedAmount('₹25,00,000');
@@ -133,6 +145,10 @@ export function AddEditModal({
       email,
       password,
       twelfthEnglishMoi,
+      pursuingGraduate,
+      depositDeadlineDate,
+      casDeadlineDate,
+      univStartDate,
       loan: {
         assignee,
         nbfc: nbfc as any,
@@ -392,6 +408,66 @@ export function AddEditModal({
                         <RefreshCcw className="h-3.5 w-3.5" />
                       </button>
                     </div>
+                  </div>
+                </div>
+
+                {/* Timeline Dates & Graduation Status */}
+                <p className="text-[10px] uppercase font-black text-slate-400 tracking-widest border-b pb-1 dark:border-slate-800">Timeline Dates & Graduation Status</p>
+                
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[10px] uppercase font-bold text-slate-400 mb-1 block">Pursuing / Graduate</label>
+                    <select
+                      value={pursuingGraduate}
+                      onChange={(e) => setPursuingGraduate(e.target.value as 'Pursuing' | 'Graduate')}
+                      className={`w-full px-3 py-2 text-xs rounded-xl border focus:outline-none focus:ring-1 focus:ring-red-600 ${
+                        isDarkMode ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'
+                      }`}
+                    >
+                      <option value="Graduate">Graduate</option>
+                      <option value="Pursuing">Pursuing</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] uppercase font-bold text-slate-400 mb-1 block">Deposit Deadline Date</label>
+                    <input
+                      type="text"
+                      value={depositDeadlineDate}
+                      onChange={(e) => setDepositDeadlineDate(e.target.value)}
+                      placeholder="e.g. 30-Jun-2026"
+                      className={`w-full px-3 py-2 text-xs rounded-xl border focus:outline-none focus:ring-1 focus:ring-red-600 ${
+                        isDarkMode ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'
+                      }`}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[10px] uppercase font-bold text-slate-400 mb-1 block">CAS Deadline Date</label>
+                    <input
+                      type="text"
+                      value={casDeadlineDate}
+                      onChange={(e) => setCasDeadlineDate(e.target.value)}
+                      placeholder="e.g. 10-Aug-2026"
+                      className={`w-full px-3 py-2 text-xs rounded-xl border focus:outline-none focus:ring-1 focus:ring-red-600 ${
+                        isDarkMode ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'
+                      }`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] uppercase font-bold text-slate-400 mb-1 block">Univ Start Date</label>
+                    <input
+                      type="text"
+                      value={univStartDate}
+                      onChange={(e) => setUnivStartDate(e.target.value)}
+                      placeholder="e.g. 15-Sep-2026"
+                      className={`w-full px-3 py-2 text-xs rounded-xl border focus:outline-none focus:ring-1 focus:ring-red-600 ${
+                        isDarkMode ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'
+                      }`}
+                    />
                   </div>
                 </div>
 
